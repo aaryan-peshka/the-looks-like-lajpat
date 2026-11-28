@@ -57,7 +57,9 @@
     if (burger) {
       burger.classList.remove("is-open");
       burger.setAttribute("aria-expanded", "false");
+      burger.setAttribute("aria-label", "Open menu");
     }
+    if (nav) nav.classList.remove("menu-open");
     document.body.style.overflow = "";
   }
   if (burger && navLinks) {
@@ -65,13 +67,19 @@
       var open = navLinks.classList.toggle("is-open");
       burger.classList.toggle("is-open", open);
       burger.setAttribute("aria-expanded", String(open));
+      burger.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      if (nav) nav.classList.toggle("menu-open", open);
       document.body.style.overflow = open ? "hidden" : "";
     });
     navLinks.querySelectorAll("a").forEach(function (a) {
       a.addEventListener("click", closeMenu);
     });
+    /* reset the menu if the viewport grows past the mobile breakpoint */
+    var navMQ = window.matchMedia("(max-width: 720px)");
+    function onNavMQ(e) { if (!e.matches) closeMenu(); }
+    if (navMQ.addEventListener) navMQ.addEventListener("change", onNavMQ);
+    else if (navMQ.addListener) navMQ.addListener(onNavMQ);
   }
-
   /* ---------- custom cursor (fine pointers only) ---------- */
   var dot = document.getElementById("cursorDot");
   var ring = document.getElementById("cursorRing");
@@ -122,6 +130,23 @@
   /* ---------- marquee: duplicate track for a seamless loop ---------- */
   var track = document.getElementById("marqueeTrack");
   if (track) track.innerHTML += track.innerHTML;
+  /* ---------- reviews marquee: duplicate tracks for a seamless loop ---------- */
+  document.querySelectorAll(".reviews-track").forEach(function (t) {
+    t.innerHTML += t.innerHTML;
+  });
+
+  /* ---------- stagger reveals inside grids and price panels ---------- */
+  document.querySelectorAll(".cards, .gallery__grid").forEach(function (grid) {
+    Array.prototype.forEach.call(grid.children, function (el, i) {
+      el.style.transitionDelay = (i % 4) * 90 + "ms";
+    });
+  });
+  document.querySelectorAll(".panel").forEach(function (panel) {
+    Array.prototype.forEach.call(panel.querySelectorAll(".price-row"), function (el, i) {
+      el.style.transitionDelay = (i % 4) * 90 + "ms";
+    });
+  });
+
 
   /* ---------- scroll reveal ---------- */
   var revealIO = new IntersectionObserver(function (entries) {
@@ -217,6 +242,32 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { closeLightbox(); closeMenu(); }
   });
+
+
+  /* ---------- scroll parallax drift on about / gallery photos ---------- */
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduceMotion) {
+    var driftImgs = document.querySelectorAll(".about__media img, .gallery__grid .slot img");
+    if (driftImgs.length) {
+      var driftTicking = false;
+      function driftStep() {
+        var vh = window.innerHeight;
+        driftImgs.forEach(function (img) {
+          var r = img.getBoundingClientRect();
+          if (r.bottom < -80 || r.top > vh + 80) return;
+          var progress = (r.top + r.height / 2 - vh / 2) / vh;
+          img.style.transform = "scale(1.14) translateY(" + (progress * -14).toFixed(1) + "px)";
+        });
+        driftTicking = false;
+      }
+      function onDriftScroll() {
+        if (!driftTicking) { driftTicking = true; requestAnimationFrame(driftStep); }
+      }
+      window.addEventListener("scroll", onDriftScroll, { passive: true });
+      window.addEventListener("resize", onDriftScroll);
+      driftStep();
+    }
+  }
 
   /* ---------- footer year ---------- */
   var yearEl = document.getElementById("footerYear");
